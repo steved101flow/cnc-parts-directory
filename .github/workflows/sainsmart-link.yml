@@ -1,5 +1,8 @@
 name: SainSmart affiliate link
 on:
+  push:
+    branches: [automation/awin-link-test-775mr]
+    paths: ['.github/workflows/sainsmart-link.yml']
   workflow_dispatch:
     inputs:
       product:
@@ -19,8 +22,8 @@ jobs:
       - name: Generate link for review only
         env:
           TOKEN: ${{ secrets.AWIN_TOKEN }}
-          PRODUCT: ${{ inputs.product }}
-          PUBLISHER: ${{ inputs.publisher }}
+          PRODUCT: ${{ inputs.product || 'https://www.sainsmart.com/products/genmitsu-gs-775m-20000rpm-775-cnc-spindle-motor-noise-suppression-compatible-with-3018-series' }}
+          PUBLISHER: ${{ inputs.publisher || '3185815' }}
         run: |
           python3 - <<'PY'
           import json, os, re, urllib.request as http
@@ -50,6 +53,7 @@ jobs:
               if q.get('awinmid')==['59085'] and q.get('awinaffid')==[pub] and q.get('ued')==[product]:
                   with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as out:
                       print('### SainSmart link for review\n\n<'+link+'>\n\nNo website changes made.',file=out)
+                  print('Validated link:',link)
                   break
           else: raise SystemExit('No matching full tracking link returned. Review Awin response format.')
           PY
