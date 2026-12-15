@@ -1,0 +1,55 @@
+name: SainSmart affiliate link
+on:
+  workflow_dispatch:
+    inputs:
+      product:
+        description: SainSmart product URL
+        required: true
+        default: 'https://www.sainsmart.com/products/genmitsu-gs-775m-20000rpm-775-cnc-spindle-motor-noise-suppression-compatible-with-3018-series'
+      publisher:
+        description: Confirm your Awin publisher ID
+        required: true
+        default: '3185815'
+permissions: {}
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Generate link for review only
+        env:
+          TOKEN: ${{ secrets.AWIN_TOKEN }}
+          PRODUCT: ${{ inputs.product }}
+          PUBLISHER: ${{ inputs.publisher }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, urllib.request as http
+          from urllib.parse import urlsplit, parse_qs
+          from urllib.error import HTTPError
+          token, product, pub = (os.environ[k].strip() for k in ('TOKEN','PRODUCT','PUBLISHER'))
+          if not token: raise SystemExit('Set AWIN_TOKEN in Actions secrets.')
+          if not re.fullmatch(r'[0-9]+',pub) or not re.fullmatch(r'https://www\.sainsmart\.com/products/[a-zA-Z0-9_-]+',product):
+              raise SystemExit('Check publisher ID and use a clean SainSmart product URL.')
+          class NoRedirect(http.HTTPRedirectHandler):
+              def redirect_request(self,*args): return None
+          req = http.Request('https://api.awin.com/publishers/'+pub+'/linkbuilder/generate',
+              json.dumps(dict(advertiserId=59085,destinationUrl=product)).encode(),
+              {'Authorization':'Bearer '+token,'Content-Type':'application/json'})
+          try:
+              with http.build_opener(NoRedirect()).open(req,timeout=25) as response:
+                  data=json.load(response)
+          except HTTPError as err:
+              raise SystemExit('Awin returned HTTP '+str(err.code)+'. Check token, account and partnership.')
+          def strings(value):
+              if isinstance(value,str): yield value
+              elif isinstance(value,(list,dict)):
+                  for item in (value.values() if isinstance(value,dict) else value): yield from strings(item)
+          for link in strings(data):
+              if not re.fullmatch(r'https://(?:www\.)?awin1\.com/cread\.php\?[^\s<>#]+',link) or token in link: continue
+              q=parse_qs(urlsplit(link).query,keep_blank_values=True)
+              if q.get('awinmid')==['59085'] and q.get('awinaffid')==[pub] and q.get('ued')==[product]:
+                  with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as out:
+                      print('### SainSmart link for review\n\n<'+link+'>\n\nNo website changes made.',file=out)
+                  break
+          else: raise SystemExit('No matching full tracking link returned. Review Awin response format.')
+          PY
