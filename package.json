@@ -1,0 +1,7 @@
+{
+  "name": "sparesroute",
+  "private": true,
+  "scripts": {
+    "build": "node -e \"const fs=require('node:fs'); fs.mkdirSync('dist',{recursive:true}); for(const f of fs.readdirSync('.')) if(/^[a-zA-Z0-9_-]+[.]html$/.test(f)||['robots.txt','sitemap.xml'].includes(f)) fs.copyFileSync(f,'dist/'+f)\""
+  }
+}
